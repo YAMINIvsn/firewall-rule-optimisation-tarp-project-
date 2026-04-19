@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>📊 Firewall Metrics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+background: linear-gradient(135deg,#141e30,#243b55);
+color:white;
+font-family: 'Segoe UI';
+padding:20px;
+}
+
+/* HEADER */
+h1{
+text-align:center;
+margin-bottom:30px;
+}
+
+/* GRID */
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:20px;
+}
+
+/* CARD */
+.card{
+background:rgba(255,255,255,0.05);
+backdrop-filter:blur(12px);
+padding:20px;
+border-radius:15px;
+box-shadow:0 10px 30px rgba(0,0,0,0.6);
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-5px) scale(1.02);
+}
+
+/* BIG NUMBERS */
+.metric{
+font-size:28px;
+font-weight:bold;
+margin-top:10px;
+color:#00e5ff;
+}
+
+/* CANVAS */
+canvas{
+margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🔥 Advanced Firewall Metrics</h1>
+
+<div class="grid">
+
+<div class="card">
+<h3>Initial Latency</h3>
+<div id="initLat" class="metric"></div>
+</div>
+
+<div class="card">
+<h3>Optimized Latency</h3>
+<div id="optLat" class="metric"></div>
+</div>
+
+<div class="card">
+<h3>Throughput Before</h3>
+<div id="initThr" class="metric"></div>
+</div>
+
+<div class="card">
+<h3>Throughput After</h3>
+<div id="optThr" class="metric"></div>
+</div>
+
+<div class="card">
+<h3>Improvement %</h3>
+<div id="improve" class="metric"></div>
+</div>
+
+</div>
+
+<div class="card">
+<h3>Latency Comparison</h3>
+<canvas id="latChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Throughput Comparison</h3>
+<canvas id="thrChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Optimization Trend</h3>
+<canvas id="trendChart"></canvas>
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("metricsData"))
+
+/* METRICS DISPLAY */
+document.getElementById("initLat").innerText = data.initial_latency + " ms"
+document.getElementById("optLat").innerText = data.rl_latency + " ms"
+document.getElementById("initThr").innerText = data.initial_throughput
+document.getElementById("optThr").innerText = data.optimized_throughput
+
+let improvement = ((data.initial_latency - data.rl_latency) / data.initial_latency * 100).toFixed(2)
+document.getElementById("improve").innerText = improvement + "%"
+
+/* LATENCY CHART */
+new Chart(latChart,{
+type:"bar",
+data:{
+labels:["Initial","Greedy","GA","RL"],
+datasets:[{
+label:"Latency (ms)",
+data:[
+data.initial_latency,
+data.greedy_latency,
+data.ga_latency,
+data.rl_latency
+]
+}]
+}
+})
+
+/* THROUGHPUT CHART */
+new Chart(thrChart,{
+type:"bar",
+data:{
+labels:["Before","After"],
+datasets:[{
+label:"Throughput",
+data:[
+data.initial_throughput,
+data.optimized_throughput
+]
+}]
+}
+})
+
+/* TREND */
+new Chart(trendChart,{
+type:"line",
+data:{
+labels:["Initial","Greedy","GA","RL"],
+datasets:[{
+label:"Optimization Trend",
+data:[
+data.initial_latency,
+data.greedy_latency,
+data.ga_latency,
+data.rl_latency
+],
+tension:0.4
+}]
+}
+})
+
+</script>
+
+</body>
+</html>

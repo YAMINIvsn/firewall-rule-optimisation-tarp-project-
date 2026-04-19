@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>🔥 Hybrid Firewall Optimization Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+/* ===== MODERN UI ===== */
+body{
+background: radial-gradient(circle at top,#0f2027,#203a43,#2c5364);
+color:white;
+font-family: 'Segoe UI', sans-serif;
+padding:25px;
+}
+
+h2{
+text-align:center;
+margin-bottom:25px;
+}
+
+/* CARD */
+.card{
+background:rgba(255,255,255,0.05);
+backdrop-filter: blur(10px);
+padding:20px;
+margin-bottom:20px;
+border-radius:12px;
+box-shadow:0 10px 25px rgba(0,0,0,0.5);
+transition:0.3s;
+}
+
+.card:hover{
+transform:scale(1.01);
+}
+
+/* BUTTON */
+button{
+padding:10px 18px;
+background:linear-gradient(135deg,#00e676,#00c853);
+border:none;
+border-radius:6px;
+font-weight:bold;
+cursor:pointer;
+transition:0.3s;
+}
+
+button:hover{
+transform:scale(1.05);
+background:linear-gradient(135deg,#00ff9d,#00e5ff);
+}
+
+/* INPUTS */
+select,input{
+padding:8px;
+margin:5px;
+background:#111;
+color:white;
+border:1px solid #555;
+border-radius:5px;
+}
+
+/* TABLE */
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+
+th,td{
+padding:8px;
+border:1px solid #444;
+}
+
+th{
+background:#1c1c1c;
+}
+
+/* PROGRESS */
+.progressBox{
+background:#222;
+height:22px;
+border-radius:10px;
+overflow:hidden;
+}
+
+.progressFill{
+height:22px;
+width:0%;
+background:linear-gradient(90deg,#00ff9d,#00e5ff);
+transition:0.4s;
+}
+
+/* TIMER */
+.timer{
+color:#00ff9d;
+margin-top:10px;
+}
+
+/* LIST */
+ul{
+padding-left:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>🔥 Hybrid Firewall Optimization Dashboard</h2>
+
+<!-- Upload -->
+<div class="card">
+<h3>Upload Traffic Dataset</h3>
+<input type="file" id="trafficDataset">
+<button onclick="uploadTraffic()">Upload</button>
+<p id="trafficStatus"></p>
+</div>
+
+<div class="card">
+<h3>Upload Rules Dataset</h3>
+<input type="file" id="ruleDataset">
+<button onclick="uploadRules()">Upload</button>
+<p id="ruleStatus"></p>
+</div>
+
+<!-- Manual Rule -->
+<div class="card">
+<h3>Add Rule</h3>
+
+<select id="protocol">
+<option>tcp</option>
+<option>udp</option>
+<option>icmp</option>
+<option>any</option>
+</select>
+
+<select id="service">
+<option>http</option>
+<option>ftp</option>
+<option>dns</option>
+<option>ssh</option>
+<option>any</option>
+</select>
+
+<button onclick="addRule()">Add Rule</button>
+
+<ul id="ruleList"></ul>
+
+<br>
+<button onclick="optimize()">🚀 Optimize</button>
+</div>
+
+<!-- Progress -->
+<div class="card">
+<h3>Processing</h3>
+<div class="progressBox">
+<div id="progressBar" class="progressFill"></div>
+</div>
+<p id="progressText">Waiting...</p>
+<p class="timer">⏱ Time: <span id="timer">0</span>s</p>
+</div>
+
+<!-- Results -->
+<div class="card">
+<h3>Results</h3>
+<div id="results"></div>
+</div>
+
+<!-- Rule Lists -->
+<div class="card">
+<h3>Rule Comparison</h3>
+
+<h4>Initial</h4>
+<ul id="initialRules"></ul>
+
+<h4>Greedy</h4>
+<ul id="greedyRules"></ul>
+
+<h4>GA</h4>
+<ul id="gaRules"></ul>
+
+<h4>Final (RL)</h4>
+<ul id="optimizedRules"></ul>
+
+</div>
+
+<!-- Rule Table -->
+<div class="card">
+<h3>Final Rule Order</h3>
+<table>
+<thead>
+<tr>
+<th>Pos</th><th>ID</th><th>Protocol</th><th>Service</th>
+</tr>
+</thead>
+<tbody id="ruleOrderTable"></tbody>
+</table>
+</div>
+
+<!-- Hits -->
+<div class="card">
+<h3>Top Rule Hits</h3>
+<table>
+<thead><tr><th>ID</th><th>Hits</th></tr></thead>
+<tbody id="ruleHitTable"></tbody>
+</table>
+</div>
+
+<!-- Anomalies -->
+<div class="card">
+<h3>Anomalies</h3>
+<p id="anomalyCount"></p>
+<table>
+<tbody id="anomalyTable"></tbody>
+</table>
+</div>
+
+<!-- Graph -->
+<div class="card">
+<h3>Performance</h3>
+<canvas id="latencyChart"></canvas>
+<br><br>
+<canvas id="throughputChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Performance Graphs</h3>
+
+<canvas id="latencyChart"></canvas>
+<br><br>
+
+<canvas id="throughputChart"></canvas>
+<br><br>
+
+<canvas id="cumulativeChart"></canvas>
+<br><br>
+
+<canvas id="executionChart"></canvas>
+<br><br>
+
+<canvas id="ruleHitChart"></canvas>
+
+</div>
+
+<script>
+
+let rules=[]
+let timer=0
+let interval
+
+function startTimer(){
+timer=0
+interval=setInterval(()=>{
+timer++
+document.getElementById("timer").innerText=timer
+},1000)
+}
+
+function stopTimer(){clearInterval(interval)}
+
+function updateProgress(p){
+document.getElementById("progressBar").style.width=p+"%"
+document.getElementById("progressText").innerText="Processing "+p+"%"
+}
+
+function uploadTraffic(){
+let file=document.getElementById("trafficDataset").files[0]
+let fd=new FormData()
+fd.append("file",file)
+
+fetch("/upload_dataset",{method:"POST",body:fd})
+.then(r=>r.json())
+.then(d=>{
+document.getElementById("trafficStatus").innerText=d.message
+})
+}
+
+function uploadRules(){
+let file=document.getElementById("ruleDataset").files[0]
+let fd=new FormData()
+fd.append("file",file)
+
+fetch("/upload_rules",{method:"POST",body:fd})
+.then(r=>r.json())
+.then(d=>{
+rules=d.rules
+displayRules()
+})
+}
+
+function addRule(){
+rules.push({
+protocol:protocol.value,
+service:service.value
+})
+displayRules()
+}
+
+function displayRules(){
+let list=document.getElementById("ruleList")
+list.innerHTML=""
+rules.forEach((r,i)=>{
+let li=document.createElement("li")
+li.innerText=`Rule ${i+1} | ${r.protocol} | ${r.service}`
+list.appendChild(li)
+})
+}
+
+function renderList(id,data){
+let list=document.getElementById(id)
+list.innerHTML=""
+if(!data) return
+
+data.slice(0,15).forEach(r=>{
+let li=document.createElement("li")
+li.innerText=`Rule ${r.id} | ${r.protocol} | ${r.service}`
+list.appendChild(li)
+})
+}
+
+function optimize(){
+
+startTimer()
+updateProgress(10)
+
+fetch("/optimize",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({rules:rules})
+})
+.then(r=>r.json())
+.then(data=>{
+
+stopTimer()
+updateProgress(100)
+
+/* RESULTS */
+results.innerHTML=`
+Initial: ${data.initial_latency} ms<br>
+Greedy: ${data.greedy_latency} ms<br>
+GA: ${data.ga_latency} ms<br>
+RL: ${data.rl_latency} ms<br><br>
+
+Throughput Before: ${data.initial_throughput} pckt/ms<br>
+After: ${data.optimized_throughput} pckt/ms
+`
+
+/* RULE LISTS */
+renderList("initialRules",data.initial_rules)
+renderList("greedyRules",data.greedy_rules)
+renderList("gaRules",data.ga_rules)
+renderList("optimizedRules",data.optimized_rules)
+
+/* TABLE */
+let table=ruleOrderTable
+table.innerHTML=""
+data.optimized_rules.forEach((r,i)=>{
+table.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${r.id}</td>
+<td>${r.protocol}</td>
+<td>${r.service}</td>
+</tr>`
+})
+
+/* HITS */
+ruleHitTable.innerHTML=""
+data.top_rules.forEach(([id,h])=>{
+ruleHitTable.innerHTML+=`<tr><td>${id}</td><td>${h}</td></tr>`
+})
+
+/* ANOMALY */
+anomalyCount.innerText="Total: "+data.anomaly_count
+
+/* CHART */
+// Destroy old charts if exist
+if(window.latChart) window.latChart.destroy()
+if(window.thChart) window.thChart.destroy()
+if(window.cumChart) window.cumChart.destroy()
+if(window.execChart) window.execChart.destroy()
+if(window.hitChart) window.hitChart.destroy()
+
+/* ================= LATENCY ================= */
+window.latChart = new Chart(document.getElementById("latencyChart"),{
+type:"bar",
+data:{
+labels:["Initial","Greedy","GA","RL"],
+datasets:[{
+label:"Latency",
+data:[
+data.initial_latency,
+data.greedy_latency,
+data.ga_latency,
+data.rl_latency
+]
+}]
+}
+})
+
+/* ================= THROUGHPUT ================= */
+window.thChart = new Chart(document.getElementById("throughputChart"),{
+type:"bar",
+data:{
+labels:["Before","After"],
+datasets:[{
+label:"Throughput",
+data:[
+data.initial_throughput,
+data.optimized_throughput
+]
+}]
+}
+})
+
+/* ================= CUMULATIVE LATENCY ================= */
+window.cumChart = new Chart(document.getElementById("cumulativeChart"),{
+type:"line",
+data:{
+labels:["Initial","Greedy","GA","RL"],
+datasets:[{
+label:"Latency Reduction Trend",
+data:[
+data.initial_latency,
+data.greedy_latency,
+data.ga_latency,
+data.rl_latency
+],
+fill:false,
+tension:0.3
+}]
+}
+})
+
+/* ================= EXECUTION TIME ================= */
+// using timer value as approximation
+
+
+/* ================= RULE HIT DISTRIBUTION ================= */
+let labels=[]
+let hits=[]
+
+data.top_rules.forEach(([id,h])=>{
+labels.push("Rule "+id)
+hits.push(h)
+})
+
+window.hitChart = new Chart(document.getElementById("ruleHitChart"),{
+type:"bar",
+data:{
+labels:labels,
+datasets:[{
+label:"Rule Hits",
+data:hits
+}]
+}
+})
+
+})
+}
+
+</script>
+
+</body>
+</html>
